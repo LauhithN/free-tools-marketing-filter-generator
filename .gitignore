@@ -1,0 +1,8 @@
+.DS_Store
+.build/
+.swiftpm/
+.xcode-run/
+.xcode-run-pro/
+.xcode-run-filter-app/
+*.xcworkspace
+*.xcodeproj/xcuserdata/
