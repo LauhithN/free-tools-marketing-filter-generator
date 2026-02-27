@@ -168,6 +168,7 @@ textarea {
 input[type="search"],
 input[type="number"],
 select,
+textarea,
 input[type="file"] {
   width: 100%;
   border-radius: 12px;
@@ -182,8 +183,24 @@ input[type="file"] {
   padding: 0.6rem;
 }
 
+select[multiple] {
+  min-height: 8.6rem;
+  padding: 0.4rem;
+}
+
+select[multiple] option {
+  padding: 0.4rem 0.5rem;
+  border-radius: 8px;
+}
+
+select[multiple] option:checked {
+  background: rgba(126, 248, 198, 0.25);
+  color: var(--text);
+}
+
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   border-color: rgba(126, 248, 198, 0.5);
   box-shadow: 0 0 0 3px rgba(126, 248, 198, 0.14);
 }
