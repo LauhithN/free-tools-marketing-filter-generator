@@ -16,8 +16,9 @@ const seedKeywords = [
   { keyword: "ai invoice generator free", category: "Business", volume: 1600, kd: 6, trend: 58, intent: "transactional", apiType: "No API", buildDifficulty: "easy" }
 ];
 
-const STORAGE_KEY = "free-tools-marketing-filter-generator.v1";
+const STORAGE_KEY = "free-tools-marketing-filter-generator.v2";
 const ALL = "All";
+const MULTI_ALL_VALUE = "__all__";
 const EXPORT_COLUMNS = [
   "keyword",
   "category",
@@ -34,14 +35,19 @@ const EXPORT_COLUMNS = [
 
 const DEFAULT_FILTERS = {
   query: "",
+  queryMode: "contains",
+  excludeKeywords: "",
+  minWords: 1,
+  maxWords: 30,
   minVolume: 500,
   maxKd: 20,
   minTrend: 50,
   minScore: 0,
-  category: ALL,
-  apiType: ALL,
-  intent: ALL,
-  buildDifficulty: ALL,
+  sources: [],
+  categories: [],
+  apiTypes: [],
+  intents: [],
+  buildDifficulties: [],
   opportunityLabel: ALL,
   highOnly: false,
   easyOnly: false,
@@ -61,12 +67,17 @@ const els = {
   downloadSeedBtn: document.querySelector("#downloadSeedBtn"),
   datasetMeta: document.querySelector("#datasetMeta"),
   queryInput: document.querySelector("#queryInput"),
+  matchModeInput: document.querySelector("#matchModeInput"),
+  excludeKeywordsInput: document.querySelector("#excludeKeywordsInput"),
+  minWordsInput: document.querySelector("#minWordsInput"),
+  maxWordsInput: document.querySelector("#maxWordsInput"),
   minVolumeInput: document.querySelector("#minVolumeInput"),
   maxKdInput: document.querySelector("#maxKdInput"),
   minTrendInput: document.querySelector("#minTrendInput"),
   minScoreInput: document.querySelector("#minScoreInput"),
   sortByInput: document.querySelector("#sortByInput"),
   sortDirInput: document.querySelector("#sortDirInput"),
+  sourceInput: document.querySelector("#sourceInput"),
   categoryInput: document.querySelector("#categoryInput"),
   apiTypeInput: document.querySelector("#apiTypeInput"),
   intentInput: document.querySelector("#intentInput"),
@@ -94,6 +105,7 @@ const state = {
   page: 1,
   filteredRows: [],
   facets: {
+    sources: [],
     categories: [],
     apiTypes: [],
     intents: [],
@@ -238,12 +250,14 @@ function setDataset(rows, meta) {
 }
 
 function deriveFacets() {
+  const sources = new Set();
   const categories = new Set();
   const apiTypes = new Set();
   const intents = new Set();
   const buildDifficulties = new Set();
 
   for (const row of state.dataset) {
+    sources.add(row.source);
     categories.add(row.category);
     apiTypes.add(row.apiType);
     intents.add(row.intent);
@@ -251,6 +265,7 @@ function deriveFacets() {
   }
 
   state.facets = {
+    sources: Array.from(sources).sort(),
     categories: Array.from(categories).sort(),
     apiTypes: Array.from(apiTypes).sort(),
     intents: Array.from(intents).sort(),
@@ -267,28 +282,117 @@ function fillSelect(selectEl, values, current) {
   selectEl.value = options.includes(current) ? current : ALL;
 }
 
+function fillMultiSelect(selectEl, values, currentValues) {
+  const selectedSet = new Set((currentValues || []).map((value) => value.toLowerCase()));
+  selectEl.innerHTML = [ALL, ...values]
+    .map((value) => {
+      const optionValue = value === ALL ? MULTI_ALL_VALUE : value;
+      return `<option value="${escapeAttr(optionValue)}">${escapeHtml(value)}</option>`;
+    })
+    .join("");
+
+  let selectedCount = 0;
+  for (const option of selectEl.options) {
+    if (option.value === MULTI_ALL_VALUE) continue;
+    option.selected = selectedSet.has(option.value.toLowerCase());
+    if (option.selected) selectedCount += 1;
+  }
+
+  const allOption = Array.from(selectEl.options).find((option) => option.value === MULTI_ALL_VALUE);
+  if (allOption) {
+    allOption.selected = selectedCount === 0;
+  }
+}
+
+function getSelectedValues(selectEl) {
+  const selectedValues = Array.from(selectEl.selectedOptions).map((option) => option.value);
+  if (selectedValues.length === 0 || selectedValues.includes(MULTI_ALL_VALUE)) return [];
+  return selectedValues.filter((value) => value !== "" && value !== MULTI_ALL_VALUE);
+}
+
+function normalizeMultiSelect(selectEl) {
+  const selectedValues = Array.from(selectEl.selectedOptions).map((option) => option.value);
+  const allOption = Array.from(selectEl.options).find((option) => option.value === MULTI_ALL_VALUE);
+  if (!allOption) return;
+
+  if (selectedValues.length === 0) {
+    allOption.selected = true;
+    return;
+  }
+
+  if (selectedValues.includes(MULTI_ALL_VALUE)) {
+    for (const option of selectEl.options) {
+      option.selected = option.value === MULTI_ALL_VALUE;
+    }
+  }
+}
+
+function splitExcludedTerms(input) {
+  return asString(input)
+    .toLowerCase()
+    .split(/[\n,]+/)
+    .map((term) => term.trim())
+    .filter(Boolean);
+}
+
+function splitQueryTerms(input) {
+  return asString(input)
+    .toLowerCase()
+    .split(/[\n,]+/)
+    .map((term) => term.trim())
+    .filter(Boolean);
+}
+
+function countWords(keyword) {
+  return keyword.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function matchesQuery(text, queryTerms, mode) {
+  if (!queryTerms.length) return true;
+
+  return queryTerms.some((query) => {
+    if (mode === "startsWith") return text.startsWith(query);
+    if (mode === "endsWith") return text.endsWith(query);
+    if (mode === "exact") return text === query;
+    return text.includes(query);
+  });
+}
+
 function syncFacetControls() {
-  fillSelect(els.categoryInput, state.facets.categories, state.filters.category);
-  fillSelect(els.apiTypeInput, state.facets.apiTypes, state.filters.apiType);
-  fillSelect(els.intentInput, state.facets.intents, state.filters.intent);
-  fillSelect(els.buildDifficultyInput, state.facets.buildDifficulties, state.filters.buildDifficulty);
+  fillMultiSelect(els.sourceInput, state.facets.sources, state.filters.sources);
+  fillMultiSelect(els.categoryInput, state.facets.categories, state.filters.categories);
+  fillMultiSelect(els.apiTypeInput, state.facets.apiTypes, state.filters.apiTypes);
+  fillMultiSelect(els.intentInput, state.facets.intents, state.filters.intents);
+  fillMultiSelect(els.buildDifficultyInput, state.facets.buildDifficulties, state.filters.buildDifficulties);
   fillSelect(els.opportunityLabelInput, ["High", "Medium", "Low"], state.filters.opportunityLabel);
 }
 
 function filterRows() {
   const f = state.filters;
-  const query = f.query.toLowerCase();
+  const queryTerms = splitQueryTerms(f.query);
+  const excludedTerms = splitExcludedTerms(f.excludeKeywords);
+  const sourceSet = new Set(f.sources.map((value) => value.toLowerCase()));
+  const categorySet = new Set(f.categories.map((value) => value.toLowerCase()));
+  const apiTypeSet = new Set(f.apiTypes.map((value) => value.toLowerCase()));
+  const intentSet = new Set(f.intents.map((value) => value.toLowerCase()));
+  const buildDifficultySet = new Set(f.buildDifficulties.map((value) => value.toLowerCase()));
 
   const filtered = state.dataset.filter((row) => {
-    if (query && !row.keyword.toLowerCase().includes(query)) return false;
+    const keywordLower = row.keyword.toLowerCase();
+    const words = countWords(row.keyword);
+
+    if (!matchesQuery(keywordLower, queryTerms, f.queryMode)) return false;
+    if (excludedTerms.some((term) => keywordLower.includes(term))) return false;
+    if (words < f.minWords || words > f.maxWords) return false;
     if (row.volume < f.minVolume) return false;
     if (row.kd > f.maxKd) return false;
     if (row.trend < f.minTrend) return false;
     if (row.opportunityScore < f.minScore) return false;
-    if (f.category !== ALL && row.category !== f.category) return false;
-    if (f.apiType !== ALL && row.apiType !== f.apiType) return false;
-    if (f.intent !== ALL && row.intent !== f.intent) return false;
-    if (f.buildDifficulty !== ALL && row.buildDifficulty !== f.buildDifficulty) return false;
+    if (sourceSet.size && !sourceSet.has(row.source.toLowerCase())) return false;
+    if (categorySet.size && !categorySet.has(row.category.toLowerCase())) return false;
+    if (apiTypeSet.size && !apiTypeSet.has(row.apiType.toLowerCase())) return false;
+    if (intentSet.size && !intentSet.has(row.intent.toLowerCase())) return false;
+    if (buildDifficultySet.size && !buildDifficultySet.has(row.buildDifficulty.toLowerCase())) return false;
     if (f.opportunityLabel !== ALL && row.opportunityLabel !== f.opportunityLabel) return false;
     if (f.highOnly && row.opportunityLabel !== "High") return false;
     if (f.easyOnly && row.buildDifficulty.toLowerCase() !== "easy") return false;
@@ -419,15 +523,30 @@ function scheduleRender() {
 }
 
 function applyFiltersFromUI() {
+  normalizeMultiSelect(els.sourceInput);
+  normalizeMultiSelect(els.categoryInput);
+  normalizeMultiSelect(els.apiTypeInput);
+  normalizeMultiSelect(els.intentInput);
+  normalizeMultiSelect(els.buildDifficultyInput);
+
   state.filters.query = els.queryInput.value.trim();
+  state.filters.queryMode = els.matchModeInput.value || "contains";
+  state.filters.excludeKeywords = els.excludeKeywordsInput.value;
+  state.filters.minWords = clamp(Math.round(asNumber(els.minWordsInput.value, 1)), 1, 30);
+  state.filters.maxWords = clamp(Math.round(asNumber(els.maxWordsInput.value, 30)), 1, 30);
+  if (state.filters.maxWords < state.filters.minWords) {
+    state.filters.maxWords = state.filters.minWords;
+    els.maxWordsInput.value = String(state.filters.maxWords);
+  }
   state.filters.minVolume = clamp(Math.round(asNumber(els.minVolumeInput.value, 0)), 0, 100000000);
   state.filters.maxKd = clamp(Math.round(asNumber(els.maxKdInput.value, 100)), 0, 100);
   state.filters.minTrend = clamp(Math.round(asNumber(els.minTrendInput.value, 0)), 0, 100);
   state.filters.minScore = clamp(Math.round(asNumber(els.minScoreInput.value, 0)), -1000, 10000);
-  state.filters.category = els.categoryInput.value || ALL;
-  state.filters.apiType = els.apiTypeInput.value || ALL;
-  state.filters.intent = els.intentInput.value || ALL;
-  state.filters.buildDifficulty = els.buildDifficultyInput.value || ALL;
+  state.filters.sources = getSelectedValues(els.sourceInput);
+  state.filters.categories = getSelectedValues(els.categoryInput);
+  state.filters.apiTypes = getSelectedValues(els.apiTypeInput);
+  state.filters.intents = getSelectedValues(els.intentInput);
+  state.filters.buildDifficulties = getSelectedValues(els.buildDifficultyInput);
   state.filters.opportunityLabel = els.opportunityLabelInput.value || ALL;
   state.filters.sortBy = els.sortByInput.value || "opportunityScore";
   state.filters.sortDir = els.sortDirInput.value || "desc";
@@ -441,7 +560,14 @@ function applyFiltersFromUI() {
 }
 
 function syncUIFromFilters() {
+  if (state.filters.maxWords < state.filters.minWords) {
+    state.filters.maxWords = state.filters.minWords;
+  }
   els.queryInput.value = state.filters.query;
+  els.matchModeInput.value = state.filters.queryMode;
+  els.excludeKeywordsInput.value = state.filters.excludeKeywords;
+  els.minWordsInput.value = String(state.filters.minWords);
+  els.maxWordsInput.value = String(state.filters.maxWords);
   els.minVolumeInput.value = String(state.filters.minVolume);
   els.maxKdInput.value = String(state.filters.maxKd);
   els.minTrendInput.value = String(state.filters.minTrend);
@@ -475,14 +601,33 @@ function loadPreferences() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_FILTERS };
     const parsed = JSON.parse(raw);
+    const legacyToArray = (arrayValue, singleValue) => {
+      if (Array.isArray(arrayValue)) {
+        return arrayValue.map((value) => asString(value)).filter(Boolean);
+      }
+      if (singleValue && singleValue !== ALL) {
+        return [asString(singleValue)];
+      }
+      return [];
+    };
+
     return {
       ...DEFAULT_FILTERS,
       ...parsed,
+      queryMode: ["contains", "startsWith", "endsWith", "exact"].includes(parsed.queryMode) ? parsed.queryMode : DEFAULT_FILTERS.queryMode,
+      excludeKeywords: asString(parsed.excludeKeywords, DEFAULT_FILTERS.excludeKeywords),
+      minWords: clamp(Math.round(asNumber(parsed.minWords, DEFAULT_FILTERS.minWords)), 1, 30),
+      maxWords: clamp(Math.round(asNumber(parsed.maxWords, DEFAULT_FILTERS.maxWords)), 1, 30),
       minVolume: asNumber(parsed.minVolume, DEFAULT_FILTERS.minVolume),
       maxKd: asNumber(parsed.maxKd, DEFAULT_FILTERS.maxKd),
       minTrend: asNumber(parsed.minTrend, DEFAULT_FILTERS.minTrend),
       minScore: asNumber(parsed.minScore, DEFAULT_FILTERS.minScore),
       pageSize: asNumber(parsed.pageSize, DEFAULT_FILTERS.pageSize),
+      sources: legacyToArray(parsed.sources, parsed.source),
+      categories: legacyToArray(parsed.categories, parsed.category),
+      apiTypes: legacyToArray(parsed.apiTypes, parsed.apiType),
+      intents: legacyToArray(parsed.intents, parsed.intent),
+      buildDifficulties: legacyToArray(parsed.buildDifficulties, parsed.buildDifficulty),
       highOnly: Boolean(parsed.highOnly),
       easyOnly: Boolean(parsed.easyOnly)
     };
@@ -715,12 +860,17 @@ function generateSyntheticRows(count) {
 function bindEvents() {
   const rerenderOnInput = [
     [els.queryInput, "input"],
+    [els.matchModeInput, "change"],
+    [els.excludeKeywordsInput, "input"],
+    [els.minWordsInput, "input"],
+    [els.maxWordsInput, "input"],
     [els.minVolumeInput, "input"],
     [els.maxKdInput, "input"],
     [els.minTrendInput, "input"],
     [els.minScoreInput, "input"],
     [els.sortByInput, "change"],
     [els.sortDirInput, "change"],
+    [els.sourceInput, "change"],
     [els.categoryInput, "change"],
     [els.apiTypeInput, "change"],
     [els.intentInput, "change"],

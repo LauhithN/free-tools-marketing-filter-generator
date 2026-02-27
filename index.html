@@ -58,8 +58,33 @@
         <h2>Search & Thresholds</h2>
 
         <label class="field">
-          <span>Keyword contains</span>
+          <span>Keyword query (comma/newline = any match)</span>
           <input id="queryInput" type="search" placeholder="e.g. headshot, invoice, voice..." />
+        </label>
+
+        <div class="inline-fields triple">
+          <label class="field compact">
+            <span>Match mode</span>
+            <select id="matchModeInput">
+              <option value="contains" selected>Contains</option>
+              <option value="startsWith">Starts with</option>
+              <option value="endsWith">Ends with</option>
+              <option value="exact">Exact</option>
+            </select>
+          </label>
+          <label class="field compact">
+            <span>Min words</span>
+            <input id="minWordsInput" type="number" min="1" max="30" step="1" value="1" />
+          </label>
+          <label class="field compact">
+            <span>Max words</span>
+            <input id="maxWordsInput" type="number" min="1" max="30" step="1" value="30" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Exclude keywords (comma/newline separated)</span>
+          <textarea id="excludeKeywordsInput" rows="2" placeholder="free, pdf, template..."></textarea>
         </label>
 
         <div class="inline-fields triple">
@@ -107,38 +132,43 @@
         <h2>Filters</h2>
         <div class="inline-fields triple">
           <label class="field compact">
+            <span>Source</span>
+            <select id="sourceInput" multiple size="4"></select>
+          </label>
+          <label class="field compact">
             <span>Category</span>
-            <select id="categoryInput"></select>
+            <select id="categoryInput" multiple size="4"></select>
           </label>
           <label class="field compact">
             <span>API type</span>
-            <select id="apiTypeInput"></select>
-          </label>
-          <label class="field compact">
-            <span>Intent</span>
-            <select id="intentInput"></select>
+            <select id="apiTypeInput" multiple size="4"></select>
           </label>
         </div>
 
         <div class="inline-fields triple">
           <label class="field compact">
+            <span>Intent</span>
+            <select id="intentInput" multiple size="4"></select>
+          </label>
+          <label class="field compact">
             <span>Build difficulty</span>
-            <select id="buildDifficultyInput"></select>
+            <select id="buildDifficultyInput" multiple size="4"></select>
           </label>
           <label class="field compact">
             <span>Opportunity label</span>
             <select id="opportunityLabelInput"></select>
           </label>
-          <label class="field compact">
-            <span>Rows / page</span>
-            <select id="pageSizeInput">
-              <option value="25">25</option>
-              <option value="50" selected>50</option>
-              <option value="100">100</option>
-              <option value="250">250</option>
-            </select>
-          </label>
         </div>
+
+        <label class="field compact">
+          <span>Rows / page</span>
+          <select id="pageSizeInput">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+            <option value="250">250</option>
+          </select>
+        </label>
 
         <div class="toggle-row">
           <label class="toggle">

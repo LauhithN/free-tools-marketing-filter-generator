@@ -3,7 +3,10 @@
 Standalone web app for generating, importing, filtering, and exporting keyword opportunity datasets for free-tools marketing research.
 
 ## What it does
-- Filter by query, volume, KD, trend, opportunity score, category, API type, intent, and build difficulty
+- Filter by query with match modes (`contains`, `starts with`, `ends with`, `exact`) and comma/newline-separated OR terms
+- Exclude terms via comma/newline list and filter by word-count range
+- Multi-select filter by source, category, API type, intent, and build difficulty
+- Filter by volume, KD, trend, and opportunity score thresholds
 - Sort and paginate large datasets
 - Export filtered rows to CSV or JSON
 - Import CSV/JSON datasets
